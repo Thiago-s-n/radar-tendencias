@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Radar de Tendências - Versão Web</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+        
+        * {
+            font-family: 'Inter', sans-serif;
+        }
+        
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        .card-hover {
+            transition: all 0.3s ease;
+        }
+        
+        .card-hover:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+        }
+        
+        .loading-spinner {
+            border: 3px solid #f3f4f6;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        
+        .badge-critical { background-color: #10b981; color: white; }
+        .badge-high { background-color: #3b82f6; color: white; }
+        .badge-medium { background-color: #f59e0b; color: white; }
+        .badge-low { background-color: #ef4444; color: white; }
+    </style>
+<script src="https://sites.super.myninja.ai/_assets/ninja-daytona-script.js"></script>
+</head>
+<body class="bg-gray-50">
+    <!-- Header -->
+    <header class="gradient-bg text-white shadow-lg">
+        <div class="container mx-auto px-4 py-6">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                    <i data-lucide="radar" class="w-10 h-10"></i>
+                    <div>
+                        <h1 class="text-3xl font-bold">Radar de Tendências</h1>
+                        <p class="text-sm opacity-90">Versão Web - 100% Online</p>
+                    </div>
+                </div>
+                <div class="text-sm">
+                    <span class="bg-white bg-opacity-20 px-3 py-1 rounded-full">
+                        ✨ Sem instalação necessária
+                    </span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="container mx-auto px-4 py-8">
+        <!-- Search and Filters -->
+        <div class="bg-white rounded-xl shadow-md p-6 mb-8">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
+                <div class="md:col-span-2">
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">
+                        <i data-lucide="search" class="w-4 h-4 inline mr-1"></i>
+                        Palavras-chave
+                    </label>
+                    <input 
+                        type="text" 
+                        id="keywords-input"
+                        placeholder="Ex: fitness, saúde, tecnologia"
+                        class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500"
+                    >
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">
+                        <i data-lucide="globe" class="w-4 h-4 inline mr-1"></i>
+                        Região
+                    </label>
+                    <select id="region-select" class="w-full px-4 py-3 border border-gray-300 rounded-lg">
+                        <option value="global">🌍 Mundial</option>
+                        <option value="BR">🇧🇷 Brasil</option>
+                        <option value="US">🇺🇸 Estados Unidos</option>
+                        <option value="FR">🇫🇷 França</option>
+                        <option value="EU">🇪🇺 Europa</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">
+                        <i data-lucide="calendar" class="w-4 h-4 inline mr-1"></i>
+                        Período
+                    </label>
+                    <select id="timerange-select" class="w-full px-4 py-3 border border-gray-300 rounded-lg">
+                        <option value="1d">Último dia</option>
+                        <option value="7d" selected>Últimos 7 dias</option>
+                        <option value="30d">Últimos 30 dias</option>
+                        <option value="90d">Últimos 90 dias</option>
+                    </select>
+                </div>
+            </div>
+            
+            <button id="search-btn" class="w-full gradient-bg text-white px-6 py-3 rounded-lg font-semibold hover:opacity-90 transition">
+                <i data-lucide="search" class="w-5 h-5 inline mr-2"></i>
+                Buscar Tendências
+            </button>
+        </div>
+
+        <!-- Statistics -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+            <div class="bg-gradient-to-br from-purple-500 to-purple-700 text-white rounded-xl shadow-lg p-6">
+                <div class="flex items-center justify-between mb-2">
+                    <i data-lucide="trending-up" class="w-8 h-8"></i>
+                    <span class="text-3xl font-bold" id="stat-trends">0</span>
+                </div>
+                <p class="text-sm opacity-90">Tendências Encontradas</p>
+            </div>
+            <div class="bg-white rounded-xl shadow-lg p-6">
+                <div class="flex items-center justify-between mb-2">
+                    <i data-lucide="zap" class="w-8 h-8 text-yellow-500"></i>
+                    <span class="text-3xl font-bold text-gray-800" id="stat-avg-vps">0</span>
+                </div>
+                <p class="text-sm text-gray-600">VPS Médio</p>
+            </div>
+            <div class="bg-white rounded-xl shadow-lg p-6">
+                <div class="flex items-center justify-between mb-2">
+                    <i data-lucide="smile" class="w-4 h-8 text-green-500"></i>
+                    <span class="text-3xl font-bold text-gray-800" id="stat-sentiment">0%</span>
+                </div>
+                <p class="text-sm text-gray-600">Sentimento Positivo</p>
+            </div>
+            <div class="bg-white rounded-xl shadow-lg p-6">
+                <div class="flex items-center justify-between mb-2">
+                    <i data-lucide="eye" class="w-8 h-8 text-blue-500"></i>
+                    <span class="text-3xl font-bold text-gray-800" id="stat-views">0</span>
+                </div>
+                <p class="text-sm text-gray-600">Total de Views</p>
+            </div>
+        </div>
+
+        <!-- Loading -->
+        <div id="loading-state" class="hidden text-center py-12">
+            <div class="loading-spinner mx-auto mb-4"></div>
+            <p class="text-gray-600 font-medium">Analisando tendências em tempo real...</p>
+        </div>
+
+        <!-- Results -->
+        <div id="trends-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+
+        <!-- Empty State -->
+        <div id="empty-state" class="text-center py-16">
+            <i data-lucide="search" class="w-24 h-24 mx-auto text-gray-300 mb-4"></i>
+            <h3 class="text-2xl font-bold text-gray-700 mb-2">Descubra Tendências Virais</h3>
+            <p class="text-gray-500 mb-6">Digite palavras-chave acima e clique em "Buscar Tendências"</p>
+        </div>
+    </main>
+
+    <!-- Modal -->
+    <div id="product-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+            <div class="p-6">
+                <div class="flex items-center justify-between mb-6">
+                    <h2 class="text-2xl font-bold" id="modal-title">Detalhes do Produto</h2>
+                    <button id="close-modal" class="text-gray-400 hover:text-gray-600">
+                        <i data-lucide="x" class="w-6 h-6"></i>
+                    </button>
+                </div>
+                <div id="modal-content"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Initialize icons
+        lucide.createIcons();
+        
+        // Simulated data generator
+        function generateTrends(keywords, region, timerange) {
+            const products = [
+                'Garrafa Inteligente', 'Máscara LED Facial', 'Liquidificador Portátil',
+                'Fones Sem Fio Pro', 'Ring Light para Celular', 'Mini Projetor',
+                'Pistola de Massagem', 'Air Fryer XL', 'Aspirador Robô', 'Smartwatch Ultra',
+                'Tapete de Yoga Premium', 'Kit Elásticos', 'Rolo de Espuma Pro',
+                'Corda Pular Digital', 'Coqueteleira Proteína', 'Rastreador Fitness'
+            ];
+            
+            const platforms = ['tiktok', 'youtube', 'instagram', 'marketplace'];
+            const categories = ['Saúde & Fitness', 'Eletrônicos', 'Beleza', 'Casa & Cozinha'];
+            
+            return Array.from({length: 12}, (_, i) => ({
+                id: i + 1,
+                product_name: products[i % products.length],
+                vps: Math.floor(Math.random() * 40) + 60,
+                platform: platforms[Math.floor(Math.random() * platforms.length)],
+                category: categories[Math.floor(Math.random() * categories.length)],
+                views: Math.floor(Math.random() * 5000000) + 100000,
+                likes: Math.floor(Math.random() * 500000) + 10000,
+                comments: Math.floor(Math.random() * 50000) + 1000,
+                sentiment: {
+                    positive: Math.random() * 0.4 + 0.6,
+                    negative: Math.random() * 0.2,
+                    neutral: Math.random() * 0.2
+                },
+                growth_rate: Math.random() * 150 + 50,
+                thumbnail: `https://picsum.photos/400/300?random=${i}`,
+                price: (Math.random() * 180 + 20).toFixed(2),
+                currency: region === 'BR' ? 'R$' : region === 'EU' || region === 'FR' ? '€' : '$'
+            }));
+        }
+        
+        function renderTrendCard(trend) {
+            const vpsClass = trend.vps >= 80 ? 'critical' : trend.vps >= 60 ? 'high' : trend.vps >= 40 ? 'medium' : 'low';
+            const platformIcons = {
+                tiktok: 'music',
+                youtube: 'youtube',
+                instagram: 'instagram',
+                marketplace: 'shopping-cart'
+            };
+            
+            return `
+                <div class="card-hover bg-white rounded-xl shadow-md overflow-hidden cursor-pointer" onclick="showModal(${trend.id})">
+                    <div class="relative">
+                        <img src="${trend.thumbnail}" alt="${trend.product_name}" class="w-full h-48 object-cover">
+                        <div class="absolute top-3 right-3">
+                            <span class="badge badge-${vpsClass}">VPS ${trend.vps}</span>
+                        </div>
+                        <div class="absolute top-3 left-3">
+                            <span class="bg-white bg-opacity-90 px-3 py-1 rounded-full text-xs font-semibold">
+                                <i data-lucide="${platformIcons[trend.platform]}" class="w-3 h-3 inline"></i>
+                                ${trend.platform}
+                            </span>
+                        </div>
+                    </div>
+                    <div class="p-5">
+                        <h3 class="text-lg font-bold text-gray-800 mb-2">${trend.product_name}</h3>
+                        <p class="text-sm text-gray-500 mb-4">${trend.category}</p>
+                        
+                        <div class="grid grid-cols-3 gap-2 mb-4">
+                            <div class="text-center">
+                                <p class="text-xs text-gray-500">Views</p>
+                                <p class="text-sm font-bold">${(trend.views / 1000000).toFixed(1)}M</p>
+                            </div>
+                            <div class="text-center">
+                                <p class="text-xs text-gray-500">Likes</p>
+                                <p class="text-sm font-bold">${(trend.likes / 1000).toFixed(0)}K</p>
+                            </div>
+                            <div class="text-center">
+                                <p class="text-xs text-gray-500">Crescimento</p>
+                                <p class="text-sm font-bold text-green-600">+${trend.growth_rate.toFixed(0)}%</p>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-4">
+                            <div class="flex justify-between text-xs mb-1">
+                                <span>Sentimento</span>
+                                <span>${(trend.sentiment.positive * 100).toFixed(0)}% Positivo</span>
+                            </div>
+                            <div class="w-full bg-gray-200 rounded-full h-2">
+                                <div class="bg-green-500 h-2 rounded-full" style="width: ${trend.sentiment.positive * 100}%"></div>
+                            </div>
+                        </div>
+                        
+                        <div class="flex items-center justify-between">
+                            <span class="text-2xl font-bold text-purple-600">${trend.currency} ${trend.price}</span>
+                            <button class="gradient-bg text-white px-4 py-2 rounded-lg text-sm font-semibold">
+                                Ver Detalhes
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+        
+        let currentTrends = [];
+        
+        document.getElementById('search-btn').addEventListener('click', function() {
+            const keywords = document.getElementById('keywords-input').value || 'fitness, saúde';
+            const region = document.getElementById('region-select').value;
+            const timerange = document.getElementById('timerange-select').value;
+            
+            document.getElementById('loading-state').classList.remove('hidden');
+            document.getElementById('empty-state').classList.add('hidden');
+            document.getElementById('trends-container').innerHTML = '';
+            
+            setTimeout(() => {
+                currentTrends = generateTrends(keywords, region, timerange);
+                
+                document.getElementById('loading-state').classList.add('hidden');
+                document.getElementById('trends-container').innerHTML = currentTrends.map(renderTrendCard).join('');
+                
+                // Update stats
+                document.getElementById('stat-trends').textContent = currentTrends.length;
+                document.getElementById('stat-avg-vps').textContent = Math.round(currentTrends.reduce((s, t) => s + t.vps, 0) / currentTrends.length);
+                document.getElementById('stat-sentiment').textContent = Math.round(currentTrends.reduce((s, t) => s + t.sentiment.positive, 0) / currentTrends.length * 100) + '%';
+                document.getElementById('stat-views').textContent = (currentTrends.reduce((s, t) => s + t.views, 0) / 1000000).toFixed(1) + 'M';
+                
+                lucide.createIcons();
+            }, 2000);
+        });
+        
+        function showModal(id) {
+            const trend = currentTrends.find(t => t.id === id);
+            if (!trend) return;
+            
+            document.getElementById('modal-title').textContent = trend.product_name;
+            document.getElementById('modal-content').innerHTML = `
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <img src="${trend.thumbnail}" class="w-full rounded-lg mb-4">
+                        <div class="bg-gray-50 rounded-lg p-4">
+                            <h4 class="font-bold mb-3">Métricas de Engajamento</h4>
+                            <div class="space-y-2">
+                                <div class="flex justify-between">
+                                    <span>Views:</span>
+                                    <span class="font-semibold">${(trend.views / 1000000).toFixed(2)}M</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span>Likes:</span>
+                                    <span class="font-semibold">${(trend.likes / 1000).toFixed(0)}K</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span>Comentários:</span>
+                                    <span class="font-semibold">${(trend.comments / 1000).toFixed(1)}K</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span>Crescimento:</span>
+                                    <span class="font-semibold text-green-600">+${trend.growth_rate.toFixed(0)}%</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="gradient-bg text-white rounded-lg p-6 mb-4">
+                            <h4 class="text-lg font-bold mb-2">Viral Potential Score</h4>
+                            <div class="text-5xl font-bold mb-2">${trend.vps}</div>
+                            <p class="text-sm opacity-90">Alto potencial de viralização</p>
+                        </div>
+                        
+                        <div class="bg-gray-50 rounded-lg p-4 mb-4">
+                            <h4 class="font-bold mb-3">Análise de Sentimento</h4>
+                            <div class="space-y-3">
+                                <div>
+                                    <div class="flex justify-between text-sm mb-1">
+                                        <span class="text-green-600">Positivo</span>
+                                        <span class="font-semibold">${(trend.sentiment.positive * 100).toFixed(0)}%</span>
+                                    </div>
+                                    <div class="w-full bg-gray-200 rounded-full h-2">
+                                        <div class="bg-green-500 h-2 rounded-full" style="width: ${trend.sentiment.positive * 100}%"></div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-sm mb-1">
+                                        <span class="text-red-600">Negativo</span>
+                                        <span class="font-semibold">${(trend.sentiment.negative * 100).toFixed(0)}%</span>
+                                    </div>
+                                    <div class="w-full bg-gray-200 rounded-full h-2">
+                                        <div class="bg-red-500 h-2 rounded-full" style="width: ${trend.sentiment.negative * 100}%"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-purple-50 border-2 border-purple-200 rounded-lg p-4 mb-4">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-sm text-gray-600">Preço Estimado</p>
+                                    <p class="text-3xl font-bold text-purple-600">${trend.currency} ${trend.price}</p>
+                                </div>
+                                <i data-lucide="tag" class="w-12 h-12 text-purple-400"></i>
+                            </div>
+                        </div>
+                        
+                        <button class="w-full gradient-bg text-white py-3 rounded-lg font-semibold">
+                            <i data-lucide="download" class="w-4 h-4 inline mr-2"></i>
+                            Exportar Análise Completa
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            document.getElementById('product-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+        
+        document.getElementById('close-modal').addEventListener('click', () => {
+            document.getElementById('product-modal').classList.add('hidden');
+        });
+        
+        document.getElementById('product-modal').addEventListener('click', (e) => {
+            if (e.target === document.getElementById('product-modal')) {
+                document.getElementById('product-modal').classList.add('hidden');
+            }
+        });
+    </script>
+</body>
+</html>
